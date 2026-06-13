@@ -1,0 +1,1531 @@
+# 🐾 PetMatch — V0 Prompt Guide (Rewrite)
+
+> Panduan lengkap untuk menghasilkan seluruh UI PetMatch menggunakan V0.
+> **Desain:** Dark, warm, premium — bukan playful/light SaaS.
+> **Cara pakai:** Copy bagian [Global Design System] dan [Shared Types] sekali, lalu generate setiap prompt secara berurutan.
+
+---
+
+## Global Design System (Copy sekali ke setiap prompt)
+
+```
+DESIGN SYSTEM (terapkan di semua komponen):
+
+Color palette (dark, warm):
+  --bg: #0d0d0d
+  --surface: #1a1a1a
+  --surface-hover: #242424
+  --border: #2a2a2a
+  --accent: #e8c547
+  --accent-hover: #d4b340
+  --terracotta: #c9553d
+  --sage: #6b8f71
+  --text-primary: #f0ece4
+  --text-muted: #7a7570
+  --success: #6b8f71
+  --warning: #d4a044
+  --danger: #c9553d
+
+Typography (load via Google Fonts):
+  Heading: "Playfair Display" (weight 400, 600, 700)
+  Body: "DM Mono" (weight 400, 500)
+
+Border radius: 12px (cards), 8px (buttons, inputs), 24px (pills)
+Spacing scale: 4px base (4, 8, 12, 16, 24, 32, 48, 64, 96)
+
+Components: shadcn/ui with dark theme
+Framework: Next.js 14 App Router
+Styling: Tailwind CSS
+
+Background texture: Subtle noise grain overlay at 3% opacity on body.
+Shadows: Use soft warm shadows — e.g., box-shadow: 0 4px 24px rgba(232, 197, 71, 0.06)
+All interactive elements must have visible focus rings (2px solid var(--accent)).
+All text must meet WCAG AA contrast ratio against its background.
+```
+
+---
+
+## Shared Types (Copy sekali ke setiap prompt yang menampilkan data)
+
+```typescript
+interface Pet {
+  id: string;
+  name: string;
+  species: "dog" | "cat" | "rabbit" | "bird" | "other";
+  breed: string;
+  ageDisplay: string; // e.g., "2 years", "8 months"
+  ageMonths: number;
+  gender: "Male" | "Female";
+  size: "Small" | "Medium" | "Large" | "X-Large";
+  weight: string; // e.g., "12 kg"
+  color: string;
+  photos: string[];
+  shelter: Shelter;
+  personalityTags: string[]; // e.g., ["Playful", "Gentle", "Energetic"]
+  goodWith: string[]; // e.g., ["Kids", "Dogs", "Cats", "Apartment"]
+  medical: {
+    vaccinated: boolean;
+    neutered: boolean;
+    specialNeeds: boolean;
+    specialNeedsNote?: string;
+  };
+  description: string;
+  matchScore?: number; // 0-100, only if user completed quiz
+  matchReasons?: string[];
+  matchConsiderations?: string[];
+  status: "available" | "pending" | "adopted";
+  views: number;
+  applicationCount: number;
+  createdAt: string; // ISO date
+}
+
+interface Shelter {
+  id: string;
+  name: string;
+  verified: boolean;
+  city: string;
+  rating: number;
+  totalPets: number;
+  responseTime: string; // e.g., "Usually responds within 2 hours"
+}
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  avatar: string;
+  role: "adopter" | "shelter";
+  quizCompleted: boolean;
+}
+
+interface Application {
+  id: string;
+  pet: Pet;
+  shelter: Shelter;
+  applicant: User;
+  status: "pending" | "reviewing" | "approved" | "rejected" | "withdrawn";
+  submittedAt: string;
+  updatedAt: string;
+  answers: Record<string, string>;
+}
+
+interface Message {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string;
+  content: string;
+  type: "text" | "image" | "system";
+  timestamp: string;
+  read: boolean;
+}
+
+interface Conversation {
+  id: string;
+  participantName: string;
+  participantAvatar: string;
+  petContext: { name: string; photo: string };
+  lastMessage: string;
+  lastMessageTime: string;
+  unreadCount: number;
+}
+
+interface AdoptionStory {
+  id: string;
+  title: string;
+  content: string;
+  photos: string[];
+  author: { name: string; avatar: string };
+  petName: string;
+  species: string;
+  likes: number;
+  comments: number;
+  tags: string[];
+  createdAt: string;
+}
+```
+
+---
+
+## State & Interaction Pattern (untuk referensi di semua prompt)
+
+```
+STATE PATTERNS:
+- All lists require 3 states: Loading (skeleton), Empty (illustration + CTA), Error (message + retry button)
+- Skeleton: Use rounded rectangles matching content layout, animate-pulse with opacity-50
+- Empty state: Centered illustration (placeholder), friendly message, action button
+- Error state: Centered, "Something went wrong" message, retry button
+
+TRANSITIONS:
+- Page transitions: fadeIn 0.3s ease
+- Card stagger: fadeIn + translateY(16px), 0.1s delay between items
+- Hover on cards: translateY(-4px), shadow intensifies
+- Button hover: background shifts to accent, subtle scale(1.02)
+```
+
+---
+
+## Prompt Overview
+
+| # | Prompt | Estimasi | Priority |
+|---|--------|----------|----------|
+| 1 | Shared Layout & Navigation | 1 | Critical |
+| 2 | Landing Page | 1 | Critical |
+| 3 | Authentication — Login | 1 | Critical |
+| 4 | Authentication — Register | 1 | Critical |
+| 5 | Lifestyle Quiz Flow | 1-2 | Critical |
+| 6 | Pet Search & Browse | 1 | Critical |
+| 7 | Pet Detail Page | 1 | Critical |
+| 8 | Match Results Page | 1 | Critical |
+| 9 | Adoption Application Form | 1 | High |
+| 10 | Adopter Dashboard — Overview | 1 | High |
+| 11 | Adopter Dashboard — My Applications | 1 | High |
+| 12 | Adopter Dashboard — Favorites | 1 | Medium |
+| 13 | Shelter Dashboard — Overview | 1 | High |
+| 14 | Shelter Dashboard — Manage Pets | 1 | High |
+| 15 | Shelter Dashboard — Add/Edit Pet Form | 1 | High |
+| 16 | Shelter Dashboard — Application Review | 1 | High |
+| 17 | Shelter Dashboard — Analytics | 1 | Medium |
+| 18 | Messaging & Chat | 1 | Medium |
+| 19 | Adoption Stories / Community | 1 | Medium |
+| 20 | Profile Settings Page | 1 | Low |
+
+---
+
+## Prompt 1 — Shared Layout & Navigation
+
+```
+Create a shared layout component for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM and STATE PATTERNS from above]
+
+Build a Next.js 14 App Router layout.tsx that wraps all pages with:
+
+NAVBAR (sticky top, z-50):
+- Left: Logo "🐾 PetMatch" — "Pet" in accent (#e8c547), "Match" in text-primary. Use Playfair Display bold.
+- Center (desktop): Nav links — Browse Pets, Take Quiz, Community, About. Active link has accent underline.
+- Right side (logged out state): "Log In" (outline button, border-accent) + "Sign Up" (filled button, bg-accent text-[#0d0d0d]).
+- Right side (logged in state — show with a boolean toggle for demo): Notification bell with red unread badge, User avatar with dropdown menu:
+  - Dashboard, My Applications, Favorites, Messages, Profile Settings, separator, Log Out
+- Mobile: Hamburger icon → slide-out drawer from right with all nav items + auth buttons
+- Navbar background: bg-[#0d0d0d]/95 with backdrop-blur-md
+- Add a subtle bottom border (border-[#2a2a2a])
+
+FOOTER:
+- Darker background: bg-[#0a0a0a]
+- 4-column grid (stacks on mobile):
+  Column 1 — Brand: Logo, tagline "AI-powered pet matching for your perfect companion", social icons (Twitter/X, Instagram, Facebook, TikTok) as simple SVG circles
+  Column 2 — Adopt: Browse Pets, Take Quiz, How It Works, Success Stories
+  Column 3 — Shelters: Partner With Us, Shelter Login, Resources, FAQ
+  Column 4 — Company: About Us, Contact, Privacy Policy, Terms of Service
+- Newsletter section below columns: "Get matched with your perfect pet" heading, email input + "Subscribe" button (accent bg)
+- Bottom bar: "© 2026 PetMatch. Made with care for pets everywhere." with a subtle top border
+
+LAYOUT WRAPPER:
+- Max width 1280px container with px-6 mx-auto
+- min-h-screen flex flex-col, main area flex-1
+- Skip to content link (hidden until focused) for accessibility
+
+Tech: Next.js 14 App Router layout.tsx, Tailwind CSS, shadcn/ui where applicable.
+```
+
+---
+
+## Prompt 2 — Landing Page
+
+```
+Create a landing page for "PetMatch" — a dark, warm, premium AI-powered pet adoption platform.
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet), STATE PATTERNS from above]
+
+This is the homepage (page.tsx at route "/") with these sections:
+
+HERO SECTION:
+- Full viewport height (minus navbar)
+- Headline: "Find Your Perfect Companion" — Playfair Display 700, text-[#f0ece4], very large (text-5xl md:text-7xl)
+- Subtitle: "AI-powered matching connects you with pets that fit your lifestyle." — DM Mono, text-[#7a7570]
+- Two CTA buttons side by side:
+  - "Take the Quiz" — bg-[#e8c547] text-[#0d0d0d], font-bold, px-8 py-4, rounded-lg, hover:scale-105 transition
+  - "Browse Pets" — border-2 border-[#e8c547] text-[#e8c547], px-8 py-4, rounded-lg, hover:bg-[#e8c547]/10 transition
+- Right side or below (responsive): Abstract illustration area — use a subtle gradient mesh (radial gradients with accent colors at low opacity) as background. Float 3 circular pet photo placeholders with soft accent glow.
+- Background: Radial gradient from surface (#1a1a1a) at center to bg (#0d0d0d) at edges
+
+STATS BAR:
+- Horizontal row, centered, with 3 stats separated by vertical dividers:
+  - "10,000+" label "Pets Adopted"
+  - "500+" label "Partner Shelters"  
+  - "95%" label "Match Success"
+- Numbers in accent (#e8c547), labels in text-muted (#7a7570)
+- Animate numbers counting up on scroll into view (use IntersectionObserver or CSS)
+
+HOW IT WORKS SECTION:
+- Section heading: "How It Works" — Playfair Display
+- 3 steps in a horizontal grid (stacks on mobile), connected by dotted lines:
+  Step 1: Icon (clipboard/quiz), "Take the Quiz", "Answer questions about your lifestyle, home, and preferences"
+  Step 2: Icon (sparkle/magic), "Get Matched", "Our AI analyzes your answers to find compatible pets"
+  Step 3: Icon (heart/home), "Adopt & Love", "Connect with shelters and welcome your new companion"
+- Each step card: bg-[#1a1a1a], border border-[#2a2a2a], rounded-xl, p-8, staggered fadeIn on scroll
+
+FEATURED PETS SECTION:
+- Section heading: "Pets Waiting for You" — Playfair Display
+- Grid of 6 pet cards (3 col desktop, 2 col tablet, 1 col mobile):
+  Each card:
+  - Photo area (aspect-[4/3], rounded-t-xl, object-cover, with gradient overlay at bottom)
+  - Heart/favorite button (top right, absolute, circular, bg-surface/80, accent on hover)
+  - Name (Playfair Display, text-lg), Breed + Age (DM Mono, text-sm, text-muted)
+  - Size badge (small pill, bg-[#2a2a2a])
+  - Shelter name + city (DM Mono, text-xs, text-muted)
+  - If matchScore exists: small accent pill showing "92% match"
+  - "Meet Me" button at bottom of card (outline, accent border)
+  - Card: bg-[#1a1a1a], border border-[#2a2a2a], rounded-xl, hover:translateY(-4px) + shadow transition
+
+TESTIMONIALS SECTION:
+- Section heading: "Happy Tails"
+- 3 testimonial cards in a row (stacks on mobile):
+  - Large quote icon (accent color, 20% opacity as background element)
+  - Quote text (DM Mono, text-[#f0ece4])
+  - Author: avatar circle + name + "Adopted [Pet Name]" badge
+  - Star rating (5 filled stars in accent)
+
+CTA BANNER:
+- Full width, bg-gradient-to-r from-[#e8c547]/10 to-[#c9553d]/10
+- "Ready to find your perfect match?" — Playfair Display
+- "Take the quiz" button (filled accent)
+
+Show all sections with realistic placeholder content. Use placeholder pet images (colored gradient rectangles or use picsum.photos URLs). All sections should animate in on scroll (staggered fadeUp).
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui, CSS animations for scroll reveal.
+```
+
+---
+
+## Prompt 3 — Authentication — Login
+
+```
+Create a login page for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, STATE PATTERNS from above]
+
+Route: /login
+
+Layout:
+- Split layout on desktop (hidden on mobile):
+  - Left half: Decorative area with gradient mesh background (accent colors at low opacity), platform stats, and a large quote: "Every pet deserves a loving home." — Playfair Display italic, text-2xl
+  - Right half: Login form
+- On mobile: Full-width form, no decorative side
+
+Login form (centered in a card):
+- Card: bg-[#1a1a1a], border border-[#2a2a2a], rounded-2xl, p-8 md:p-12, max-w-md
+- Logo at top: "🐾 PetMatch" centered
+- Heading: "Welcome back" — Playfair Display, text-2xl
+- Subtitle: "Sign in to continue your adoption journey" — DM Mono, text-[#7a7570]
+
+Form fields:
+- Email input: Label "Email", type email, placeholder "your@email.com", bg-[#0d0d0d], border-[#2a2a2a], focus:border-[#e8c547], rounded-lg
+- Password input: Label "Password", type password with visibility toggle (eye icon on right), placeholder "Enter your password", same styling
+- Below password: "Forgot password?" link in accent color, aligned right
+- "Remember me" checkbox with custom styling (accent color when checked)
+- "Sign In" button: Full width, bg-[#e8c547], text-[#0d0d0d], font-bold, py-3, rounded-lg, hover:bg-[#d4b340]
+  - Loading state: Button text changes to spinner + "Signing in..."
+
+Divider: "or continue with" with horizontal lines on each side
+
+Social login buttons (full width, side by side):
+- Google: border-[#2a2a2a], Google icon + "Google" text
+- Apple: border-[#2a2a2a], Apple icon + "Apple" text
+
+Bottom text: "Don't have an account?" + "Sign Up" link (accent color) → /register
+
+Form validation:
+- Email: Required, valid email format, error message below input in danger color
+- Password: Required, min 6 chars, error message below input
+- Show errors inline on blur and on submit
+- Use red/danger color for error borders and text
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui Input/Button, React Hook Form + Zod pattern structure (no actual validation logic needed, just the UI pattern).
+```
+
+---
+
+## Prompt 4 — Authentication — Register
+
+```
+Create a registration page for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, STATE PATTERNS from above]
+
+Route: /register
+
+Layout: Same split layout as login page (decorative left, form right on desktop; full-width on mobile).
+
+Register form (centered card):
+- Logo at top: "🐾 PetMatch"
+- Heading: "Create your account" — Playfair Display, text-2xl
+
+Role selection at top (tab-style toggle):
+- "I want to adopt" (person icon) | "I represent a shelter" (building icon)
+- Active tab: bg-[#e8c547] text-[#0d0d0d]. Inactive: bg-[#1a1a1a] border-[#2a2a2a]
+- Switching tabs reveals/hides shelter-specific fields below
+
+COMMON FIELDS (both roles):
+- Full Name: text input, placeholder "Your full name"
+- Email: email input, placeholder "your@email.com"
+- Password: password with strength indicator below
+  - Strength bar: 4 segments, colors from danger (weak) to success (strong)
+  - Requirements checklist below: "8+ chars", "Uppercase", "Number", "Special char" — each checks off with accent color as met
+- Confirm Password: with match validation
+
+SHELTER-SPECIFIC FIELDS (shown when shelter tab active):
+- Shelter Name: text input
+- City/Location: text input with location icon
+- Phone Number: tel input
+- Shelter Type: dropdown — Animal Rescue, Foster Network, Municipal Shelter, Other
+
+Bottom section:
+- Terms checkbox: "I agree to the Terms of Service and Privacy Policy" — links in accent
+- "Create Account" button: Full width, bg-[#e8c547], text-[#0d0d0d], font-bold, py-3, rounded-lg
+  - Loading state: spinner + "Creating account..."
+- Divider: "or sign up with"
+- Social buttons: Google + Apple (same style as login)
+
+Bottom text: "Already have an account?" + "Log in" link → /login
+
+Form validation (React Hook Form + Zod pattern):
+- All fields required
+- Email: valid format
+- Password: min 8 chars, 1 uppercase, 1 number, 1 special char
+- Confirm password: must match password
+- Terms: must be checked
+- Show errors inline, red border on invalid fields
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui, React Hook Form + Zod UI patterns.
+```
+
+---
+
+## Prompt 5 — Lifestyle Quiz Flow
+
+```
+Create a multi-step lifestyle quiz for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, STATE PATTERNS from above]
+
+Route: /quiz
+
+OVERALL STRUCTURE:
+- Full page, centered, max-w-2xl
+- Progress bar at top: thin horizontal bar (h-1.5, bg-[#2a2a2a]) that fills with accent (#e8c547) as user progresses. Show "Step X of 7" text above.
+- Back button (top left): Arrow icon + "Back", text-[#7a7570], hover:text-[#f0ece4]
+- Animated transitions: Current step fades out left, next step fades in right. Use CSS transitions.
+
+STEP 1 — Pet Type:
+- Heading: "What type of pet are you looking for?"
+- Subtitle: "Choose one or select 'Surprise Me' for any species"
+- Grid of selectable cards (2-3 columns, gap-4):
+  - 🐕 Dog, 🐈 Cat, 🐰 Rabbit, 🐦 Bird, ✨ Any / Surprise Me
+  - Each card: bg-[#1a1a1a], border-2 border-[#2a2a2a], rounded-xl, p-6, text-center
+  - Selected state: border-[#e8c547], bg-[#e8c547]/10, check icon appears top-right
+  - Hover: border-[#7a7570]
+  - Icon (emoji or placeholder) + label text below
+
+STEP 2 — Living Space:
+- Heading: "What's your living space like?"
+- Options (vertical card list, selectable):
+  - 🏢 Small Apartment — "Studio or 1-bedroom"
+  - 🏢 Large Apartment — "2+ bedrooms"
+  - 🏡 House with Small Yard
+  - 🏡 House with Large Yard
+  Same card style as Step 1.
+
+STEP 3 — Activity Level:
+- Heading: "How active is your lifestyle?"
+- Options:
+  - 🏃 Very Active — "Daily exercise, outdoor adventures"
+  - 🚶 Active — "Regular walks and playtime"
+  - 🧘 Moderate — "Occasional outings"
+  - 🛋️ Relaxed — "Prefer staying cozy at home"
+
+STEP 4 — Experience Level:
+- Heading: "What's your pet experience?"
+- Options:
+  - 🌱 First-time Owner
+  - 🐾 Had Pets Before
+  - ⭐ Experienced Owner
+  - 🏆 Pet Expert
+
+STEP 5 — Time Available:
+- Heading: "How much time can you dedicate daily?"
+- Options:
+  - 🏠 Lots of Time — "Work from home or flexible schedule"
+  - ⏰ Moderate — "A few hours daily"
+  - 📅 Limited — "Mostly weekends"
+  - 🔄 Variable Schedule
+
+STEP 6 — Budget:
+- Heading: "What's your budget for pet care?"
+- Options:
+  - 💰 Budget-Friendly — "Basic needs covered"
+  - 💰💰 Moderate — "Regular vet visits, good food"
+  - 💰💰💰 Comfortable — "Premium care, grooming"
+  - 💎 No Limit
+
+STEP 7 — Preferences (Multi-select):
+- Heading: "Any preferences?"
+- Subtitle: "Select all that apply"
+- Grid of toggle chips (smaller, pill-shaped):
+  - Good with Kids, Good with Other Pets, Low Shedding, Apartment Friendly, Senior Pet OK, Special Needs OK
+  - Selected: bg-[#e8c547] text-[#0d0d0d]. Unselected: bg-[#1a1a1a] border-[#2a2a2a]
+
+SUBMIT:
+- After Step 7, show "Finding your perfect match..." loading screen:
+  - Animated paw prints or dots
+  - Progress messages cycling: "Analyzing your lifestyle...", "Comparing with available pets...", "Calculating compatibility..."
+  - Duration: 3 seconds (simulated), then navigate to /match-results
+
+- Show a "Next" button on each step (disabled until selection made)
+- On multi-select step, "See My Matches" button instead of "Next"
+
+State management: Use React useState to track current step and all answers. Store in component state (will be replaced by Zustand later).
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, CSS transitions for step changes.
+```
+
+---
+
+## Prompt 6 — Pet Search & Browse
+
+```
+Create a pet search and browse page for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet), STATE PATTERNS from above]
+
+Route: /pets
+
+PAGE LAYOUT:
+- Max width 1280px
+- Top: Search bar (full width)
+- Below: Filter sidebar (left, 280px) + Results grid (right, flex-1)
+- On mobile (< md): Filters in a slide-out drawer triggered by a "Filters" button with count badge
+
+SEARCH BAR:
+- Input with search icon (left) and clear button (right when text exists)
+- Placeholder: "Search by name, breed, or location..."
+- bg-[#1a1a1a], border-[#2a2a2a], rounded-xl, py-3 px-4
+- Below search: Sort dropdown (right-aligned) — "Most Relevant", "Newest First", "Nearest", "Most Compatible" (only if quiz completed)
+
+FILTER SIDEBAR:
+- Header: "Filters" + "Clear all" link (accent color)
+- Sections separated by dividers, each collapsible (click header to toggle):
+
+  Species (checkboxes with small icons):
+  ☑ 🐕 Dog  ☑ 🐈 Cat  ☐ 🐰 Rabbit  ☐ 🐦 Bird  ☐ Other
+
+  Size (toggle buttons, horizontal row):
+  [Small] [Medium] [Large] [X-Large] — selected: bg-accent text-bg, unselected: bg-surface border-border
+
+  Age (button group):
+  [Puppy/Kitten] [Young] [Adult] [Senior]
+
+  Gender (button group):
+  [Male] [Female] [Any]
+
+  Good With (checkboxes):
+  ☐ Kids  ☐ Dogs  ☐ Cats  ☐ Apartment Friendly
+
+  Location:
+  Text input with location icon, placeholder "City or zip code"
+
+- "Apply Filters" button at bottom (mobile only, sticky)
+
+RESULTS AREA:
+- If user has quiz results: "AI Recommended" banner at top — subtle accent bg, sparkle icon, "Based on your lifestyle quiz, here are your best matches"
+- Results count: "Showing 24 pets" — text-muted
+- Grid: 3 columns desktop, 2 tablet, 1 mobile, gap-6
+
+PET CARD:
+- Each card: bg-[#1a1a1a], border border-[#2a2a2a], rounded-xl, overflow-hidden, hover:translateY(-2px) transition, cursor-pointer
+- Photo area: aspect-[4/3], object-cover, with gradient overlay (to transparent) at bottom
+- Favorite button: absolute top-right, circular, bg-[#0d0d0d]/70, heart icon (outline when not saved, filled accent when saved)
+- Content area (p-4):
+  - Name (Playfair Display, text-lg, text-[#f0ece4]) + Gender icon
+  - Breed + Age (DM Mono, text-sm, text-[#7a7570])
+  - Size badge (small pill, bg-[#2a2a2a], text-[#7a7570])
+  - Shelter + City (DM Mono, text-xs, text-[#7a7570])
+  - If matchScore: "92% match" pill (bg-[#e8c547]/15, text-[#e8c547])
+  - Tags row: "Good with Kids", "House Trained" — small pills, max 2 shown + "+N more"
+
+STATES:
+- Loading: 6 skeleton cards (gray rounded rectangles with animate-pulse)
+- Empty: Centered illustration placeholder + "No pets found" + "Try adjusting your filters" + "Clear all filters" button
+- Error: "Something went wrong" + "Try again" button
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui components for checkboxes, dropdowns, skeleton.
+```
+
+---
+
+## Prompt 7 — Pet Detail Page
+
+```
+Create a pet detail page for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet, Shelter), STATE PATTERNS from above]
+
+Route: /pets/[id]
+
+LAYOUT: Two-column on desktop (60/40), stacked on mobile.
+
+LEFT COLUMN — IMAGE GALLERY:
+- Main image: aspect-[4/3], rounded-xl, object-cover
+- Thumbnail strip below: 4-5 small squares, click to change main image
+- Active thumbnail: border-2 border-[#e8c547]
+- Click main image opens fullscreen lightbox (dark overlay, close button, left/right arrows)
+
+RIGHT COLUMN — PET INFO:
+
+Status & Match:
+- Status badge top-right: "Available" (bg-[#6b8f71]), "Pending" (bg-[#d4a044]), "Adopted" (bg-[#c9553d]) — always a colored pill
+- If matchScore: "92% Match" in accent pill, larger
+
+Name & Basic Info:
+- Name: Playfair Display, text-3xl, text-[#f0ece4]
+- Breed + Age: DM Mono, text-[#7a7570]
+- Row of detail badges: Gender icon + text, Size, Weight — small pills in bg-[#1a1a1a] border-[#2a2a2a]
+
+Personality Tags:
+- Horizontal wrap of colorful chips: "Playful", "Gentle", "Energetic" — each slightly different bg (pastel tones on dark: accent/10, terracotta/10, sage/10)
+
+Good With Icons:
+- Row of icon+label: 🧒 Kids, 🐕 Dogs, 🐈 Cats, 🏠 Apartment
+- Green check if good, gray X if not
+
+Medical Info:
+- Section with icons: "Vaccinated ✅", "Neutered ✅", "Special Needs ⚠️" (warning color if applicable)
+
+Description:
+- Full text story about the pet
+- DM Mono, text-[#f0ece4], leading-relaxed
+- "Read more" toggle if description > 200 chars
+
+AI MATCH ANALYSIS CARD (shown if user has quiz results):
+- Card: bg-[#1a1a1a], border border-[#e8c547]/30, rounded-xl, p-6
+- Header: "🤖 AI Match Analysis" — accent color
+- Circular progress gauge: animated, showing match percentage, accent color
+- Match reasons: "✓ You're active and this dog loves walks" — each in success color
+- Considerations: "⚠ Needs daily grooming" — each in warning color
+- "Retake Quiz" link at bottom
+
+SHELTER INFO CARD:
+- Card: bg-[#1a1a1a], border-[#2a2a2a], rounded-xl, p-6
+- Shelter name + verified badge (blue checkmark)
+- City, rating (stars), response time
+- "View Shelter Profile" link
+
+ACTION BUTTONS (sticky on mobile at bottom):
+- "Adopt Me" — large, full width, bg-[#e8c547] text-[#0d0d0d], font-bold, py-4, rounded-xl
+- "Save to Favorites" — outline, accent border
+- "Ask About [Pet Name]" — outline, opens chat (link to /messages)
+
+SIMILAR PETS:
+- Section below main content
+- "Similar Pets" heading
+- Horizontal scroll of 3 pet cards (same card style as search page)
+
+Tech: Next.js 14 page.tsx with dynamic route, Tailwind CSS, shadcn/ui, CSS animations for gauge.
+```
+
+---
+
+## Prompt 8 — Match Results Page
+
+```
+Create a match results page for "PetMatch" — shown after completing the lifestyle quiz.
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet), STATE PATTERNS from above]
+
+Route: /match-results
+
+CELEBRATION EFFECT ON LOAD:
+- Subtle confetti particles (CSS only, gold/taccent colored dots falling) for 3 seconds
+- Sparkle/glow effect on the top match card
+
+HEADER:
+- "Great news!" — accent color, DM Mono
+- "We found 5 pets that match your lifestyle" — Playfair Display, text-2xl
+
+USER LIFESTYLE SUMMARY:
+- Horizontal scrollable row of badges showing quiz answers:
+  "🐕 Dog lover" "🏡 House with yard" "🏃 Active" "⭐ Experienced" "⏰ Lots of time" "💰 Moderate"
+- Each badge: bg-[#1a1a1a] border-[#2a2a2a], rounded-full, px-4 py-1.5
+- Small "Retake Quiz" link at end
+
+TOP MATCH (Hero card, full width):
+- Card: bg-[#1a1a1a], border-2 border-[#e8c547]/40, rounded-2xl, p-0, overflow-hidden, relative
+- Left side (60%): Pet photo (aspect-[16/10], object-cover)
+- Right side (40%): Info panel, p-8
+  - "#1 Match" label in accent pill
+  - Pet name (Playfair Display, text-3xl)
+  - Breed, age, size (DM Mono, text-[#7a7570])
+  - Animated circular match score: 94% — accent color circle, animates from 0 to 94 on load
+  - AI summary paragraph: "Based on your active lifestyle and house with a yard, Luna would thrive with you!"
+  - Match reasons: ✓ list items in success color
+  - Considerations: ⚠ list items in warning color
+  - Three buttons: "Start Adoption" (filled accent), "View Profile" (outline), "Save" (heart icon outline)
+
+OTHER MATCHES (Grid, 3 cards):
+- Cards: Same pet card style as search page
+- Each card has match percentage badge at top
+- Brief AI reason: "Great match for active families"
+- "View Profile" button
+
+NOT FINDING THE RIGHT MATCH? section:
+- bg-[#1a1a1a], border border-[#2a2a2a], rounded-xl, p-8, text-center
+- Three options side by side:
+  1. "Browse All Pets" — outline button → /pets
+  2. "Retake Quiz" — outline button → /quiz
+  3. "Set Up Alerts" — filled button → opens email input inline ("We'll notify you when new matches arrive")
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, CSS confetti animation, animated SVG circle for match score.
+```
+
+---
+
+## Prompt 9 — Adoption Application Form
+
+```
+Create an adoption application form for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet), STATE PATTERNS from above]
+
+Route: /pets/[id]/apply
+
+PAGE LAYOUT:
+- Max width 800px, centered
+- Top: Pet context bar — small photo, pet name, breed, shelter name (fixed, not sticky)
+- Progress indicator: 3 steps shown as circles connected by lines, current step filled with accent
+
+STEP 1 — About You (Personal Information):
+- Full Name (text input)
+- Phone (tel input)
+- Email (email input, pre-filled if logged in, read-only)
+- Address: Street, City, State, Zip Code (4 inputs, 2x2 grid on desktop)
+- Housing type: Radio buttons — "I own my home" / "I rent"
+  - If rent shows: "Does your landlord allow pets?" checkbox
+- Household: Number of adults (number input), Number of children (number input), Other pets? (textarea, brief)
+- Yard: Toggle — Yes/No. If yes: "Is it fenced?" — Yes/No toggle
+
+STEP 2 — Pet Experience:
+- Previous pet ownership (textarea, placeholder "Tell us about your experience with pets...")
+- Current veterinarian: Name + Phone (optional)
+- "What happened to previous pets?" — Select: "Still have them", "Passed away", "Rehomed", "This is my first pet"
+- Hours pet will be alone daily: Slider or select — "0-2 hours", "2-4 hours", "4-8 hours", "8+ hours"
+- Where will the pet sleep?: Options — Indoors, Outdoors, Crate, Bed, Other (with text input)
+- Emergency plan: (textarea, "What would you do if you could no longer keep the pet?")
+
+STEP 3 — Why This Pet:
+- "Why are you interested in [Pet Name]?" — textarea, min 50 characters (show character count), required
+- "How did you hear about PetMatch?" — Select: Social media, Friend/Family, Search engine, Shelter referral, Other
+- "Anything else the shelter should know?" — textarea, optional
+- Agreement checkbox: "I certify all information is accurate and consent to a home check if required" — required
+
+REVIEW PAGE (after Step 3, before submit):
+- Shows all answers in organized sections
+- "Edit" link next to each section to go back to that step
+- "Submit Application" button: Large, accent bg, confirmation modal appears
+
+SUBMISSION MODAL/SUCCESS STATE:
+- Overlay with celebration animation (confetti)
+- "Application Submitted! 🎉" — Playfair Display, text-2xl
+- Timeline of what happens next:
+  - "Application received" ✅
+  - "Shelter reviews your application" — within 2-3 days
+  - "Meet & greet with pet" — if approved
+  - "Adoption finalized!"
+- Two buttons: "Track My Application" → /dashboard/applications, "Browse More Pets" → /pets
+
+NAVIGATION:
+- Back button on each step
+- Progress saves when going back
+- "Next" button disabled until current step is validated
+- Step indicator: completed steps show checkmark
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui form components, multi-step form with React state.
+```
+
+---
+
+## Prompt 10 — Adopter Dashboard — Overview
+
+```
+Create an adopter dashboard overview page for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet, Application, User), STATE PATTERNS from above]
+
+Route: /dashboard
+
+LAYOUT: Sidebar + Main content on desktop. Sidebar becomes bottom nav on mobile.
+
+SIDEBAR (240px, bg-[#0a0a0a]):
+- User avatar (64px circle) + name + "Adopter" badge
+- Nav items with icons:
+  - 📊 Overview (active, highlighted with accent bg)
+  - 📋 My Applications
+  - ❤️ Favorites
+  - 💬 Messages (with unread badge)
+  - ⚙️ Profile Settings
+- Active item: bg-[#e8c547]/10, text-[#e8c547], left border accent
+- Hover: bg-[#1a1a1a]
+
+MAIN CONTENT:
+
+Welcome Header:
+- "Welcome back, Sarah! 👋" — Playfair Display, text-2xl
+- Subtitle: "Here's what's happening with your adoption journey" — DM Mono, text-[#7a7570]
+
+Quick Stats Row (4 cards, grid):
+- Each card: bg-[#1a1a1a], border border-[#2a2a2a], rounded-xl, p-6
+  1. "Your Matches" — large number (e.g., 12) + "Based on your quiz" subtitle + accent icon
+  2. "Applications" — 2 + "1 pending review" subtitle
+  3. "Favorites" — 8 + "Saved pets" subtitle
+  4. "Messages" — 3 + "Unread" subtitle + red dot
+
+Your Top Matches Section:
+- Heading: "Your Top Matches"
+- Horizontal scroll of pet cards (same style as search page cards, but smaller)
+- Each card shows match percentage prominently
+- "View All Matches" link at top-right
+
+Your Applications Section:
+- Heading: "Recent Applications"
+- List of application cards (not a table, more visual):
+  Each card:
+  - Pet photo (small, rounded-lg) + Pet name + Breed
+  - Shelter name
+  - Date applied: "Applied Dec 15, 2025"
+  - Status badge: Pending (amber), Reviewing (blue), Approved (green), Rejected (red)
+  - "View Details" link
+- Show last 3, "View All Applications" link
+
+Saved Pets Section:
+- Heading: "Saved Pets"
+- Grid of favorited pet cards (2-3 per row)
+- Each card has: photo, name, breed, "Remove" (X icon) button
+- Empty state if no saved pets: Heart icon (outline, large) + "No saved pets yet" + "Start browsing pets" button
+
+Recent Activity Timeline:
+- Heading: "Recent Activity"
+- Vertical timeline with dots and lines:
+  - "Your application for Luna was approved! 🎉" — 2 hours ago
+  - "New match found: Max (92% compatible)" — Yesterday
+  - "Shelter replied to your message" — 2 days ago
+  - "You saved Bella to favorites" — 3 days ago
+- Each item: dot (accent for recent, muted for older), text, timestamp
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui cards, horizontal scroll container.
+```
+
+---
+
+## Prompt 11 — Adopter Dashboard — My Applications
+
+```
+Create the "My Applications" page for the adopter dashboard in "PetMatch".
+
+[Include DESIGN SYSTEM, SHARED TYPES (Application, Pet), STATE PATTERNS from above]
+
+Route: /dashboard/applications
+
+Reuse sidebar from Prompt 10.
+
+MAIN CONTENT:
+- Heading: "My Applications" — Playfair Display
+- Filter tabs: All | Pending | Reviewing | Approved | Rejected — horizontal tab bar, accent underline on active
+
+APPLICATION LIST (card-based, not table):
+Each application card:
+- Left: Pet photo (80px, rounded-xl, object-cover)
+- Center:
+  - Pet name (Playfair Display, text-lg) + Breed
+  - Shelter name + city (DM Mono, text-[#7a7570])
+  - Applied: "Dec 15, 2025" — text-muted
+- Right:
+  - Status badge (colored pill): Pending (amber bg), Reviewing (blue), Approved (green), Rejected (red)
+  - "View Details" button (outline, small)
+- Card: bg-[#1a1a1a], border border-[#2a2a2a], rounded-xl, p-5, hover:border-[#7a7570] transition
+
+APPLICATION DETAIL (expandable or modal):
+When clicking "View Details", expand inline or show modal:
+- Pet info (larger photo, full details)
+- Application timeline:
+  - ✅ Application submitted — Dec 15, 2025
+  - ✅ Application under review — Dec 16, 2025
+  - 🔵 Shelter reviewing — Current step
+  - ⬜ Meet & greet scheduled
+  - ⬜ Adoption decision
+- Your submitted answers (collapsible sections)
+- "Message Shelter" button
+- "Withdraw Application" link (text-muted, with confirmation)
+
+STATES:
+- Loading: 3 skeleton cards
+- Empty: No applications — clipboard illustration + "You haven't applied yet" + "Browse Pets" button
+- Filter empty: "No [status] applications" + "View all" link
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui, expandable cards with CSS transitions.
+```
+
+---
+
+## Prompt 12 — Adopter Dashboard — Favorites
+
+```
+Create the "Favorites" page for the adopter dashboard in "PetMatch".
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet), STATE PATTERNS from above]
+
+Route: /dashboard/favorites
+
+Reuse sidebar from Prompt 10.
+
+MAIN CONTENT:
+- Heading: "Saved Pets" — Playfair Display
+- Subtitle: "Pets you've saved for later" — DM Mono, text-[#7a7570]
+- Count badge: "8 pets saved"
+
+FAVORITES GRID:
+- Grid: 3 columns desktop, 2 tablet, 1 mobile, gap-6
+- Each card: Same as search page pet card, but with prominent "Remove" action:
+  - Heart icon (filled, accent) in top-right — click to remove (with undo toast)
+  - Card content: Photo, name, breed, age, shelter, match score
+  - "View Profile" button
+  - "Adopt Me" button (smaller, outline)
+  - Date saved: "Saved Dec 10, 2025" — text-xs, text-muted
+
+REMOVE INTERACTION:
+- Click heart → card fades out + slides up
+- Toast notification appears at bottom: "Removed from favorites" + "Undo" button (5 second duration)
+- If undo clicked, card animates back in
+
+EMPTY STATE:
+- Large heart outline icon (muted color)
+- "No saved pets yet"
+- "Browse pets and save your favorites to see them here"
+- "Browse Pets" button (filled accent)
+
+TOOLBAR (above grid):
+- Sort: "Recently saved" (default), "Name A-Z", "Match score"
+- View toggle: Grid view (default) | List view (compact cards in a column)
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui, toast notifications.
+```
+
+---
+
+## Prompt 13 — Shelter Dashboard — Overview
+
+```
+Create a shelter admin dashboard overview for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet, Application, Shelter), STATE PATTERNS from above]
+
+Route: /shelter/dashboard
+
+LAYOUT: Sidebar + Main content (same structure as adopter dashboard, different nav items).
+
+SIDEBAR (240px):
+- Shelter name + verified badge
+- Nav items:
+  - 📊 Overview (active)
+  - 🐾 Manage Pets
+  - 📋 Applications
+  - 💬 Messages
+  - 📈 Analytics
+  - ⚙️ Settings
+- Active style: accent left border + accent text
+
+TOP BAR:
+- Shelter name (Playfair Display) + "Verified Shelter" badge (blue)
+- Quick actions: "+ Add New Pet" button (accent bg), notification bell
+
+STATS CARDS (4 in a row):
+Each card: bg-[#1a1a1a], border border-[#2a2a2a], rounded-xl, p-6
+1. "Total Pets" — 24 (icon: paw), "Active listings" subtitle, small trend indicator (up arrow green)
+2. "Pending Applications" — 7 (icon: document), "Awaiting review" subtitle
+3. "Adopted This Month" — 5 (icon: heart), "+2 from last month" with green trend
+4. "Profile Views" — 1,247 (icon: eye), "This week" subtitle
+
+RECENT APPLICATIONS:
+- Heading: "Recent Applications"
+- Compact table or card list (last 5):
+  - Applicant avatar + name
+  - Pet name (with small photo)
+  - Date received
+  - Match score (if available)
+  - Status badge (Pending/Reviewing/Approved/Rejected)
+  - Quick action: "Review" button
+- "View All Applications" link
+
+TOP PETS:
+- Heading: "Your Most Viewed Pets"
+- Horizontal row of 3 pet mini-cards:
+  - Small photo + name + breed
+  - View count + application count
+  - Status badge
+- Helps shelter understand which pets are popular
+
+RECENT ACTIVITY:
+- Timeline (same style as adopter dashboard):
+  - "New application for Luna from John D." — 1 hour ago
+  - "Buddy was viewed 47 times this week" — Today
+  - "Application approved for Max" — Yesterday
+
+Quick Actions Panel (right side on desktop, bottom on mobile):
+- "+ Add New Pet" — large button
+- "Export Applications" — outline button
+- "View Public Profile" — outline link
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui, Recharts for mini sparklines in stat cards.
+```
+
+---
+
+## Prompt 14 — Shelter Dashboard — Manage Pets
+
+```
+Create the "Manage Pets" page for the shelter dashboard in "PetMatch".
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet), STATE PATTERNS from above]
+
+Route: /shelter/pets
+
+Reuse sidebar from Prompt 13.
+
+MAIN CONTENT:
+
+Top Bar:
+- Heading: "Manage Pets" — Playfair Display
+- Subtitle: "24 active listings" — DM Mono, text-muted
+- Right side: "+ Add New Pet" button (accent bg) + Search input (filters table rows)
+
+FILTER BAR:
+- Status tabs: All | Available | Pending | Adopted | Archived
+- Sort: "Newest first" | "Name A-Z" | "Most viewed" | "Most applications"
+- View toggle: Table view (default) | Card grid view
+
+TABLE VIEW:
+- Table: bg-[#1a1a1a], rounded-xl, border border-[#2a2a2a], overflow-hidden
+- Header row: bg-[#0a0a0a], sticky top
+- Columns:
+  - Checkbox (for bulk select)
+  - Pet (photo 48px + name + species) 
+  - Breed
+  - Age
+  - Status (colored badge: Available=green, Pending=amber, Adopted=blue, Archived=gray)
+  - Views (number + small eye icon)
+  - Applications (number)
+  - Actions: Edit (pencil icon), Archive (box icon), dropdown for more
+- Row hover: bg-[#1a1a1a] → bg-[#242424]
+- Striped rows for readability (alternating subtle bg difference)
+
+CARD VIEW (alternative):
+- Grid of larger pet cards (2-3 columns) with same info as table but more visual
+- Photo prominent, info below, action buttons visible
+
+BULK ACTIONS (when rows selected):
+- Floating bar at bottom: "X selected" | "Archive Selected" | "Export CSV" | "Change Status" dropdown
+
+ARCHIVED SECTION:
+- Collapsible section at bottom: "Archived Pets (12)"
+- Shows archived pets in muted style, with "Restore" option
+
+EMPTY STATES:
+- No pets: Paw print icon + "No pets listed yet" + "Add Your First Pet" button
+- No results after filter/search: "No pets match your filters" + "Clear filters" link
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui Table, Checkbox, Dropdown components.
+```
+
+---
+
+## Prompt 15 — Shelter Dashboard — Add/Edit Pet Form
+
+```
+Create an "Add New Pet" form for the shelter dashboard in "PetMatch".
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet), STATE PATTERNS from above]
+
+Route: /shelter/pets/new (and /shelter/pets/[id]/edit for edit mode)
+
+LAYOUT: Max width 800px, centered. Header: "Add New Pet" (or "Edit Pet" in edit mode).
+
+FORM SECTIONS (single page, scrollable, with section dividers):
+
+BASIC INFO:
+- Species: Select dropdown — Dog, Cat, Rabbit, Bird, Other
+- Breed: Text input with autocomplete suggestions based on species
+- Pet Name: Text input
+- Gender: Radio — Male / Female
+- Age: Number input + unit toggle (Months / Years)
+  - Display calculated age: "Approximately 2 years old"
+- Size: Select — Small, Medium, Large, X-Large
+- Weight: Number input + unit (kg/lbs)
+- Color: Text input
+
+PHOTOS:
+- Upload area: Large dashed border drop zone (bg-[#1a1a1a], border-2 border-dashed border-[#2a2a2a])
+- Text: "Drag photos here or click to browse"
+- Subtitle: "First photo will be the cover. Max 8 photos."
+- Thumbnail grid of uploaded photos (show placeholder slots if < 8)
+- Each thumbnail: Remove (X) button, drag handle for reorder
+- Cover photo indicated with "Cover" badge
+
+PERSONALITY & BEHAVIOR:
+- Personality Tags: Multi-select chips
+  Options: Playful, Calm, Energetic, Gentle, Independent, Cuddly, Curious, Loyal, Smart, Brave
+  Selected: bg-accent text-bg. Unselected: bg-surface border-border
+- Good With: Checkboxes with icons — Kids, Dogs, Cats, Apartment Living
+
+MEDICAL INFO:
+- Vaccinated: Toggle switch
+- Neutered/Spayed: Toggle switch
+- Special Needs: Toggle switch
+  - If on: Show text input for "Please describe the special needs"
+- Additional medical notes: Textarea
+
+DESCRIPTION:
+- "Pet Story & Description" — Rich text area (textarea with basic formatting placeholder)
+- Placeholder: "Tell potential adopters about this pet. What makes them special? What's their personality like? Any quirks or habits?"
+- Character count: "X / 2000"
+
+STATUS:
+- Status dropdown: Available, Pending, Not Ready Yet
+- "Save as Draft" option
+
+FORM ACTIONS (sticky bottom bar):
+- "Save as Draft" — outline button (left)
+- "Publish Listing" — filled accent button (right)
+- Edit mode: "Save Changes" + "Archive Pet" (danger outline)
+
+VALIDATION:
+- Required: Species, Name, Gender, Age, Size, At least 1 photo
+- Inline error messages in danger color
+- "Publish" disabled until all required fields filled
+
+SUCCESS STATE:
+- After publish: Toast "Pet listing published!" with "View Listing" and "Add Another Pet" buttons
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui form components, React state for form.
+```
+
+---
+
+## Prompt 16 — Shelter Dashboard — Application Review
+
+```
+Create the application review page for the shelter dashboard in "PetMatch".
+
+[Include DESIGN SYSTEM, SHARED TYPES (Application, Pet, User), STATE PATTERNS from above]
+
+Route: /shelter/applications
+
+Reuse sidebar from Prompt 13.
+
+LIST VIEW:
+- Heading: "Applications" — Playfair Display
+- Filter bar: Status tabs (All | Pending | Reviewing | Approved | Rejected) with counts
+- Search: by applicant name or pet name
+- Sort: "Newest" | "Oldest" | "Highest match score"
+
+APPLICATION LIST:
+Each row (card style, not traditional table):
+- Left: Applicant avatar (40px circle) + Name + "Applied Dec 15"
+- Center: Pet photo (48px, rounded) + Pet name + Breed
+- Right: 
+  - Match score badge (if quiz completed, e.g., "92%", accent bg)
+  - Status badge (colored)
+  - "Review" button (outline)
+- Card: bg-[#1a1a1a], border border-[#2a2a2a], rounded-xl, p-4, hover:bg-[#242424] transition
+
+REVIEW PANEL (click "Review" → opens slide-over panel from right, or inline expand):
+
+Panel Header:
+- Applicant name (large) + avatar
+- Application date
+- Status badge (large)
+
+Tabs within panel:
+
+Tab 1 — Application:
+- All form answers organized in sections:
+  - Personal info (name, contact, address)
+  - Housing details
+  - Pet experience
+  - Why this pet (highlighted quote)
+  - Agreement status
+
+Tab 2 — Match Score (if available):
+- Compatibility score circle (animated)
+- Match reasons (green checks)
+- Considerations (amber warnings)
+- Quiz answers summary
+
+Tab 3 — Messages:
+- Quick message thread with this applicant
+- Pre-filled message templates:
+  - "Thank you for your application!"
+  - "We'd like to schedule a meet & greet"
+  - "We need some additional information"
+
+ACTION BUTTONS (bottom of panel, sticky):
+- "Approve" — bg-[#6b8f71] text-white (large)
+- "Request More Info" — outline (sends template message)
+- "Reject" — bg-[#c9553d] text-white (with confirmation modal)
+
+CONFIRMATION MODALS:
+- Approve: "Approve this application?" + "Notify applicant via email" checkbox + "This will update the pet status to Pending"
+- Reject: "Reject this application?" + Optional reason textarea + "Notify applicant" checkbox
+
+BULK ACTIONS (when multiple selected):
+- "Approve Selected" | "Export to CSV"
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui Sheet/SlideOver, modals, tabs.
+```
+
+---
+
+## Prompt 17 — Shelter Dashboard — Analytics
+
+```
+Create an analytics page for the shelter dashboard in "PetMatch".
+
+[Include DESIGN SYSTEM, SHARED TYPES (Pet, Application), STATE PATTERNS from above]
+
+Route: /shelter/analytics
+
+Reuse sidebar from Prompt 13.
+
+MAIN CONTENT:
+- Heading: "Analytics" — Playfair Display
+- Date range selector: Last 7 days | Last 30 days | Last 3 months | Custom range (date picker)
+
+STATS ROW (same card style as dashboard overview):
+- Total views this month: 3,456 (+12% from last month)
+- Applications received: 34 (+8%)
+- Average time to adoption: 12 days (-3 days)
+- Adoption rate: 68% (+5%)
+
+CHARTS SECTION (use Recharts or Chart.js-style components, dark theme):
+
+Chart 1 — Profile Views Over Time (Line chart):
+- X-axis: Last 30 days
+- Y-axis: View count
+- Line color: accent (#e8c547)
+- Area fill: accent at 10% opacity
+- Hover tooltip with date + count
+- Card: bg-[#1a1a1a], rounded-xl, border border-[#2a2a2a]
+
+Chart 2 — Application Status Breakdown (Donut/Pie chart):
+- Segments: Pending (amber), Approved (green), Rejected (red), Reviewing (blue)
+- Center text: "34 Total"
+- Legend below chart
+- Same card style
+
+Chart 3 — Top Performing Pets (Horizontal bar chart):
+- Bars showing views per pet
+- Each bar: pet name + mini photo + view count
+- Top 5 most viewed pets
+- Bar color: accent
+
+Chart 4 — Adoption Funnel (Funnel-style or stacked bars):
+- Views → Applications → Approved → Adopted
+- Show conversion rates between stages
+
+INSIGHTS SECTION:
+- "Key Insights" heading
+- 3-4 AI-generated insight cards:
+  - "🐕 Dogs get 2x more views than cats this month"
+  - "📅 Most applications are received on weekends"
+  - "⏱️ Pets adopted within 2 weeks get 40% more views"
+  - "📈 Your adoption rate is above the platform average"
+- Each insight: bg-[#1a1a1a], border-l-4 border-accent, p-4, rounded-r-lg
+
+EXPORT:
+- "Export Report" button (outline) → downloads PDF/CSV (UI only, no actual download)
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, Recharts (or shadcn/ui chart components), dark theme chart colors.
+```
+
+---
+
+## Prompt 18 — Messaging & Chat
+
+```
+Create a messaging/chat interface for "PetMatch" — between adopters and shelters.
+
+[Include DESIGN SYSTEM, SHARED TYPES (Message, Conversation), STATE PATTERNS from above]
+
+Route: /messages
+
+LAYOUT: Two-panel on desktop (sidebar + chat), single panel on mobile.
+
+LEFT PANEL — CONVERSATION LIST (320px, bg-[#0a0a0a]):
+- Header: "Messages" heading + search input (filter conversations)
+- Filter pills: All | Unread | Adoption Related
+- Conversation items (scrollable list):
+  Each item:
+  - Avatar (40px circle)
+  - Name: "Happy Paws Shelter" — text-[#f0ece4], font-medium
+  - Pet context: "Re: Luna" — text-[#e8c547], text-xs
+  - Last message preview: "Sure, you can visit this Saturday..." — text-[#7a7570], text-sm, truncate
+  - Timestamp: "2h ago" — text-[#7a7570], text-xs
+  - Unread badge: accent circle with count
+  - Active state (selected conversation): bg-[#1a1a1a], left border accent
+  - Hover: bg-[#1a1a1a]
+  - Online indicator: small green dot on avatar
+
+RIGHT PANEL — CHAT WINDOW (flex-1):
+
+Chat Header:
+- Recipient avatar + name + "About Luna 🐕" context badge
+- Status: "Online" or "Last seen 2h ago"
+- Actions: View pet profile link, More options (dropdown)
+
+Messages Area (scrollable, flex-1):
+- Scroll to bottom by default
+- Messages grouped by date: "Today", "Yesterday", "Dec 15, 2025"
+- Date divider: centered text with lines on sides
+
+Message Bubbles:
+- Sent (right-aligned):
+  - bg-[#e8c547] text-[#0d0d0d], rounded-t-xl rounded-bl-xl rounded-br-sm
+  - Max width 70%
+  - Timestamp below: "2:30 PM" — text-[#7a7570], text-xs
+  - Read indicator: Double checkmarks (gray = sent, accent = read)
+
+- Received (left-aligned):
+  - bg-[#1a1a1a] text-[#f0ece4], rounded-t-xl rounded-br-xl rounded-bl-sm
+  - Max width 70%
+  - Timestamp + sender name (if first in sequence)
+
+- System messages (center):
+  - bg-[#24242a] text-[#7a7570], rounded-full, px-4, text-xs
+  - "Luna's adoption application was approved! 🎉"
+
+Message Input Area (bottom, sticky):
+- Container: bg-[#0a0a0a], border-t border-[#2a2a2a], p-4
+- Row with:
+  - Attachment button (paperclip icon) — opens file picker
+  - Text input: bg-[#1a1a1a], border-[#2a2a2a], rounded-xl, placeholder "Type a message..."
+  - Emoji button (smiley icon)
+  - Send button: bg-accent when text is present (bg-[#2a2a2a] when empty), rounded, arrow icon
+- Enter to send, Shift+Enter for new line
+
+Quick Replies (above input, horizontal scroll):
+- Pill buttons: "When can I visit?", "Is [pet] still available?", "Thank you so much!", "What's the adoption fee?"
+- Click inserts text into input
+
+EMPTY STATE (no conversations selected on desktop):
+- Centered: Chat bubble illustration + "Select a conversation to start messaging" + "Or browse pets to start a conversation"
+
+MOBILE:
+- Conversation list is full page
+- Click conversation → slides to chat view
+- Back arrow in chat header returns to list
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui ScrollArea, CSS transitions for mobile panel switching.
+```
+
+---
+
+## Prompt 19 — Adoption Stories / Community
+
+```
+Create a community/adoption stories page for "PetMatch" — a dark, warm, premium pet adoption platform.
+
+[Include DESIGN SYSTEM, SHARED TYPES (AdoptionStory), STATE PATTERNS from above]
+
+Route: /community
+
+HERO SECTION:
+- Full width, bg-gradient-to-br from-[#1a1a1a] to-[#0d0d0d], with subtle accent gradient mesh
+- "Happy Tails 🐾" — Playfair Display, text-4xl md:text-5xl
+- "Stories from our adopted pets and their families" — DM Mono, text-[#7a7570]
+- "Share Your Story" button (accent bg) + "Browse Stories" link
+
+FEATURED STORY (large hero card):
+- Full width card, bg-[#1a1a1a], rounded-2xl, overflow-hidden
+- Left: Large photo (aspect-[16/9], object-cover, rounded-l-2xl on desktop)
+- Right: Content (p-8)
+  - "✨ Featured Story" badge
+  - Title (Playfair Display, text-2xl)
+  - Author: avatar + name + "Adopted Luna" badge
+  - Excerpt: first 150 chars of story...
+  - "Read Full Story" button (outline)
+  - ❤️ 234 likes | 💬 18 comments | 📅 Dec 10, 2025
+
+FILTER & SORT BAR:
+- Filter pills: All | 🐕 Dogs | 🐈 Cats | 🐰 Rabbits | 🐦 Birds
+- Sort: "Most Recent" | "Most Liked"
+- Search input: "Search stories..."
+
+STORIES GRID (masonry-style or 3-column grid):
+Each story card:
+- Photo (aspect-[4/3], rounded-t-xl, object-cover)
+- Content area (bg-[#1a1a1a], rounded-b-xl, p-5):
+  - Title: Playfair Display, text-lg
+  - Author row: avatar (24px) + name + "Adopted [Pet]" badge
+  - Excerpt: 2-3 lines, text-[#7a7570], truncate with ellipsis
+  - Tags row: "#DogAdoption" "#HappyTails" — small accent-colored pills
+  - Footer: ❤️ 142 | 💬 12 | 📅 Dec 8, 2025
+- Card: border border-[#2a2a2a], rounded-xl, hover:translateY(-2px) transition
+
+SUBMIT STORY MODAL (triggered by "Share Your Story" button):
+- Full-screen modal or slide-over panel
+- Form fields:
+  - "Your Pet's Name" — text input
+  - "Story Title" — text input
+  - "Your Story" — textarea (rich text area, max 3000 chars, character counter)
+  - "Upload Photos" — drag & drop zone, max 5 photos
+  - "Species" — select (for filtering)
+  - Tags: "Add tags" with input
+  - "Submit for Review" button (accent bg)
+  - Note: "Stories are reviewed before publishing. We'll notify you when yours goes live!"
+
+LOAD MORE:
+- At bottom of grid: "Load More Stories" button or infinite scroll
+
+STATES:
+- Loading: Skeleton card grid (3 cards, matching layout)
+- Empty: "No stories yet. Be the first to share!" + "Share Your Story" button
+- Error: Standard error state with retry
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui, masonry CSS grid (or columns-3 with break-inside-avoid), modal/sheet for form.
+```
+
+---
+
+## Prompt 20 — Profile Settings Page
+
+```
+Create a profile settings page for "PetMatch" — works for both adopters and shelters.
+
+[Include DESIGN SYSTEM, SHARED TYPES (User), STATE PATTERNS from above]
+
+Route: /dashboard/settings (adopter) or /shelter/settings (shelter)
+
+LAYOUT: Use appropriate sidebar (adopter or shelter).
+
+TABS (horizontal on top, vertical on mobile):
+- Profile | Account | Notifications | Privacy
+
+TAB 1 — PROFILE:
+- Avatar section:
+  - Large avatar (96px) with "Change Photo" overlay on hover
+  - Name (editable text input)
+  - Email (read-only, with "Change email" link)
+  - Bio/About (textarea)
+
+- For Adopters:
+  - Location (city input)
+  - "Quiz completed" badge + "Retake Quiz" link
+  - Lifestyle preferences (read-only summary of quiz answers)
+
+- For Shelter:
+  - Shelter name, type, location
+  - Description/About (textarea)
+  - Operating hours
+  - Contact phone
+  - Website URL
+  - Social media links (Twitter, Instagram, Facebook inputs)
+  - "Verified" badge display (or "Apply for verification" link)
+
+TAB 2 — ACCOUNT:
+- Change password section:
+  - Current password, new password, confirm new password
+  - Password strength indicator
+  - "Update Password" button
+
+- Connected accounts:
+  - Google: Connected ✓ | "Disconnect" (or "Connect" if not)
+  - Apple: "Connect" button
+
+- Danger zone:
+  - "Delete Account" button (danger outline)
+  - Confirmation modal with "Type DELETE to confirm"
+
+TAB 3 — NOTIFICATIONS:
+- Toggle sections with switches:
+  Email Notifications:
+  - New matches: ON/OFF
+  - Application updates: ON/OFF
+  - Messages: ON/OFF
+  - Newsletter: ON/OFF
+  Push Notifications:
+  - New messages: ON/OFF
+  - Application status: ON/OFF
+
+TAB 4 — PRIVACY:
+- "Show my profile to shelters" toggle
+- "Share quiz results with shelters" toggle
+- "Allow messages from shelters" toggle
+- Data export: "Download my data" button
+- "Privacy Policy" link
+
+SAVE BEHAVIOR:
+- Each tab auto-saves on change (with optimistic UI)
+- Or explicit "Save Changes" button per section
+- Success toast: "Settings saved" on save
+
+Tech: Next.js 14 page.tsx, Tailwind CSS, shadcn/ui Tabs, Switch, Input, Button, Toast.
+```
+
+---
+
+## Urutan Eksekusi yang Direkomendasikan
+
+```
+FASE 1 — Foundation (harus duluan):
+  ✅ Prompt 1  — Shared Layout & Navigation
+  ✅ Prompt 2  — Landing Page
+  ✅ Prompt 3  — Login
+  ✅ Prompt 4  — Register
+
+FASE 2 — Core User Flow:
+  ✅ Prompt 5  — Quiz Flow
+  ✅ Prompt 6  — Pet Search & Browse
+  ✅ Prompt 7  — Pet Detail Page
+  ✅ Prompt 8  — Match Results
+
+FASE 3 — Dashboard Adopter:
+  ✅ Prompt 10 — Adopter Dashboard Overview
+  ✅ Prompt 11 — My Applications
+  ✅ Prompt 12 — Favorites
+  ✅ Prompt 20 — Profile Settings
+
+FASE 4 — Shelter Side:
+  ✅ Prompt 13 — Shelter Dashboard Overview
+  ✅ Prompt 14 — Manage Pets
+  ✅ Prompt 15 — Add/Edit Pet Form
+  ✅ Prompt 16 — Application Review
+
+FASE 5 — Communication & Community:
+  ✅ Prompt 9  — Adoption Application Form
+  ✅ Prompt 18 — Messaging & Chat
+  ✅ Prompt 19 — Adoption Stories
+
+FASE 6 — Nice to Have:
+  ⏳ Prompt 17 — Analytics
+  ⏳ Prompt 20 — Profile Settings (jika belum)
+```
+
+---
+
+## Tips Penggunaan dengan V0
+
+1. **Copy bagian Global Design System + Shared Types** ke dalam setiap prompt (atau referensikan: "Use the design system and types defined in the project")
+2. **Generate satu prompt, review, refine** sebelum lanjut — lebih baik sedikit tapi berkualitas
+3. **Jika V0 memotong output:** kurangi detail di prompt atau pecah jadi 2 generate
+4. **Gunakan follow-up prompt** untuk refine: "Make the cards larger", "Add hover animation to the buttons", "Change the empty state illustration"
+5. **Simpan setiap generate** sebagai file terpisah di project Next.js
+6. **Untuk composable:** buat file `lib/types.ts` berisi semua Shared Types, import di setiap component
