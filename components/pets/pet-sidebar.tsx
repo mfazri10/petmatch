@@ -22,7 +22,7 @@ export function PetSidebar({ pet, isAuthed }: { pet: Pet; isAuthed: boolean }) {
     setLoading(true)
     const res = await startConversation(pet.id, pet.shelter.id)
     if (res.ok) {
-      router.push(`/messages/${res.conversationId}`)
+      router.push(`/messages?c=${res.conversationId}`)
     } else if (res.error === "not-authenticated") {
       router.push(`/login?next=/pets/${pet.id}`)
     } else {

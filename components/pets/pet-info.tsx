@@ -10,9 +10,27 @@ export function PetInfo({ pet }: { pet: Pet }) {
   ]
 
   const medical = [
-    { icon: Syringe, label: "Vaccinated", ok: pet.medical.vaccinated },
-    { icon: Scissors, label: "Spayed / Neutered", ok: pet.medical.neutered },
-    { icon: HeartPulse, label: "Special needs", ok: !pet.medical.specialNeeds, invert: true },
+    {
+      icon: Syringe,
+      label: "Vaccinated",
+      ok: pet.medical.vaccinated,
+      yes: "Up to date",
+      no: "Not yet",
+    },
+    {
+      icon: Scissors,
+      label: "Spayed / Neutered",
+      ok: pet.medical.neutered,
+      yes: "Done",
+      no: "Not yet",
+    },
+    {
+      icon: HeartPulse,
+      label: "Special needs",
+      ok: !pet.medical.specialNeeds,
+      yes: "None",
+      no: "Has special needs",
+    },
   ]
 
   return (
@@ -69,24 +87,21 @@ export function PetInfo({ pet }: { pet: Pet }) {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Health & care</h2>
         <div className="flex flex-col gap-2">
-          {medical.map((m) => {
-            const positive = m.invert ? m.ok : m.ok
-            return (
-              <div key={m.label} className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3">
-                <m.icon className="h-4 w-4 text-muted-foreground" />
-                <span className="flex-1 text-sm">{m.label}</span>
-                {positive ? (
-                  <span className="flex items-center gap-1 text-sm text-sage">
-                    <Check className="h-4 w-4" /> Yes
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1 text-sm text-warning">
-                    <X className="h-4 w-4" /> No
-                  </span>
-                )}
-              </div>
-            )
-          })}
+          {medical.map((m) => (
+            <div key={m.label} className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3">
+              <m.icon className="h-4 w-4 text-muted-foreground" />
+              <span className="flex-1 text-sm">{m.label}</span>
+              {m.ok ? (
+                <span className="flex items-center gap-1 text-sm text-sage">
+                  <Check className="h-4 w-4" /> {m.yes}
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-sm text-warning">
+                  <X className="h-4 w-4" /> {m.no}
+                </span>
+              )}
+            </div>
+          ))}
           {pet.medical.specialNeeds && pet.medical.specialNeedsNote && (
             <p className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
               {pet.medical.specialNeedsNote}

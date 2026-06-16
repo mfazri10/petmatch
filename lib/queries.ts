@@ -168,20 +168,35 @@ export async function getShelterApplications(shelterId: string) {
   const supabase = await createClient()
   const { data } = await supabase
     .from("applications")
-    .select("*, pets(*), profiles:applicant_id(name, email, city)")
+    .select("*, pets(*)")
     .eq("shelter_id", shelterId)
     .order("submitted_at", { ascending: false })
-  return data ?? []
+  const apps = data ?? []
+  const applicantIds = [...new Set(apps.map((a: any) => a.applicant_id))]
+  const profileMap = await getProfileMap(applicantIds)
+  return apps.map((a: any) => ({ ...a, applicant: profileMap[a.applicant_id] ?? null }))
 }
 
 export async function getShelterConversations(shelterId: string) {
   const supabase = await createClient()
   const { data } = await supabase
     .from("conversations")
-    .select("*, pets(*), profiles:adopter_id(name, email)")
+    .select("*, pets(*)")
     .eq("shelter_id", shelterId)
     .order("last_message_at", { ascending: false })
-  return data ?? []
+  const convs = data ?? []
+  const adopterIds = [...new Set(convs.map((c: any) => c.adopter_id))]
+  const profileMap = await getProfileMap(adopterIds)
+  return convs.map((c: any) => ({ ...c, adopter: profileMap[c.adopter_id] ?? null }))
+}
+
+async function getProfileMap(ids: string[]): Promise<Record<string, { name: string; email: string; city: string | null }>> {
+  if (!ids.length) return {}
+  const supabase = await createClient()
+  const { data } = await supabase.from("profiles").select("id, name, email, city").in("id", ids)
+  const map: Record<string, any> = {}
+  for (const p of data ?? []) map[p.id] = { name: p.name, email: p.email, city: p.city }
+  return map
 }
 
 export async function getConversationsForUser() {
@@ -195,14 +210,18 @@ export async function getConversationsForUser() {
   const { data: shelters } = await supabase.from("shelters").select("id").eq("owner_id", user.id)
   const shelterIds = (shelters ?? []).map((s) => s.id)
 
-  let query = supabase.from("conversations").select("*, pets(*), shelters(*), adopter:adopter_id(name, avatar)")
+  let query = supabase.from("conversations").select("*, pets(*), shelters(*)")
   if (shelterIds.length) {
     query = query.or(`adopter_id.eq.${user.id},shelter_id.in.(${shelterIds.join(",")})`)
   } else {
     query = query.eq("adopter_id", user.id)
   }
   const { data } = await query.order("last_message_at", { ascending: false })
-  return { conversations: data ?? [], userId: user.id }
+  const convs = data ?? []
+  const adopterIds = [...new Set(convs.map((c: any) => c.adopter_id))]
+  const profileMap = await getProfileMap(adopterIds)
+  const conversations = convs.map((c: any) => ({ ...c, adopter: profileMap[c.adopter_id] ?? null }))
+  return { conversations, userId: user.id }
 }
 
 export async function getMessages(conversationId: string) {
@@ -219,10 +238,12 @@ export async function getConversation(conversationId: string) {
   const supabase = await createClient()
   const { data } = await supabase
     .from("conversations")
-    .select("*, pets(*), shelters(*), adopter:adopter_id(name, avatar)")
+    .select("*, pets(*), shelters(*)")
     .eq("id", conversationId)
     .maybeSingle()
-  return data
+  if (!data) return null
+  const profileMap = await getProfileMap([data.adopter_id])
+  return { ...data, adopter: profileMap[data.adopter_id] ?? null }
 }
 
 export async function getStories(): Promise<Story[]> {

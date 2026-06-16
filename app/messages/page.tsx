@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation"
 import { getCurrentProfile } from "@/lib/auth"
 import { getConversationsForUser, getMessages } from "@/lib/queries"
-import { Navbar } from "@/components/layout/navbar"
 import { MessagesClient } from "@/components/messages/messages-client"
 
 export const metadata = { title: "Messages | PetMatch" }
@@ -17,17 +16,12 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   const messages = activeId ? await getMessages(activeId) : []
 
   return (
-    <div className="flex h-screen flex-col">
-      <Navbar />
-      <main className="flex-1 overflow-hidden">
-        <MessagesClient
-          conversations={conversations}
-          initialActiveId={activeId}
-          initialMessages={messages}
-          userId={userId!}
-          profile={profile}
-        />
-      </main>
-    </div>
+    <MessagesClient
+      conversations={conversations}
+      initialActiveId={activeId}
+      initialMessages={messages}
+      userId={userId!}
+      profile={profile}
+    />
   )
 }

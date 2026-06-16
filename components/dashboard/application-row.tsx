@@ -19,7 +19,7 @@ import { Check, X } from "lucide-react"
 export function ApplicationRow({ app }: { app: any }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const applicant = app.profiles ?? {}
+  const applicant = app.applicant ?? {}
   const answers = (app.answers ?? {}) as Record<string, string>
 
   async function setStatus(status: string) {
