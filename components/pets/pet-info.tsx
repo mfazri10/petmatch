@@ -1,10 +1,10 @@
-import { Check, X, Syringe, Scissors, HeartPulse, Users, Ruler, Palette, Cake, Venus, Mars } from "lucide-react"
+import { Check, X, Syringe, Scissors, HeartPulse, Users, Ruler, Palette, Cake, PawPrint } from "lucide-react"
 import type { Pet } from "@/lib/types"
 
 export function PetInfo({ pet }: { pet: Pet }) {
   const facts = [
     { icon: Cake, label: "Age", value: pet.ageDisplay },
-    { icon: pet.gender === "Female" ? Venus : Mars, label: "Gender", value: pet.gender },
+    { icon: PawPrint, label: "Gender", value: pet.gender },
     { icon: Ruler, label: "Size", value: `${pet.size}${pet.weight ? ` · ${pet.weight}` : ""}` },
     { icon: Palette, label: "Color", value: pet.color || "—" },
   ]

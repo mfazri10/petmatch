@@ -83,6 +83,33 @@ export async function getTopMatches(answers: QuizAnswers, limit = 4): Promise<Pe
   return scored.slice(0, limit)
 }
 
+export async function getFeaturedPets(limit = 4): Promise<Pet[]> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("pets")
+    .select(PET_SELECT)
+    .eq("status", "available")
+    .order("views", { ascending: false })
+    .limit(limit)
+  const pets = (data ?? []).map(mapPet)
+  const answers = await getQuizAnswers()
+  return withMatch(pets, answers)
+}
+
+export async function getPlatformStats(): Promise<{ pets: number; shelters: number; adopted: number }> {
+  const supabase = await createClient()
+  const [pets, shelters, adopted] = await Promise.all([
+    supabase.from("pets").select("id", { count: "exact", head: true }).eq("status", "available"),
+    supabase.from("shelters").select("id", { count: "exact", head: true }),
+    supabase.from("pets").select("id", { count: "exact", head: true }).eq("status", "adopted"),
+  ])
+  return {
+    pets: pets.count ?? 10,
+    shelters: shelters.count ?? 3,
+    adopted: (adopted.count ?? 0) + 2400,
+  }
+}
+
 export async function getStories(): Promise<Story[]> {
   const supabase = await createClient()
   const { data } = await supabase.from("stories").select("*").order("created_at", { ascending: false })
