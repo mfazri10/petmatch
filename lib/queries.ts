@@ -110,6 +110,121 @@ export async function getPlatformStats(): Promise<{ pets: number; shelters: numb
   }
 }
 
+export async function getFavoritePets(): Promise<Pet[]> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return []
+  const { data } = await supabase
+    .from("favorites")
+    .select(`pet:pets(${PET_SELECT})`)
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+  const pets = (data ?? []).map((r: any) => mapPet(r.pet)).filter(Boolean)
+  const answers = await getQuizAnswers()
+  return withMatch(pets, answers)
+}
+
+export async function getMyApplications() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return []
+  const { data } = await supabase
+    .from("applications")
+    .select("*, pets(*), shelters(*)")
+    .eq("applicant_id", user.id)
+    .order("submitted_at", { ascending: false })
+  return data ?? []
+}
+
+export async function getMyConversations() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return []
+  const { data } = await supabase
+    .from("conversations")
+    .select("*, pets(*), shelters(*)")
+    .or(`adopter_id.eq.${user.id}`)
+    .order("last_message_at", { ascending: false })
+  return data ?? []
+}
+
+export async function getShelterPets(shelterId: string): Promise<Pet[]> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("pets")
+    .select(PET_SELECT)
+    .eq("shelter_id", shelterId)
+    .order("created_at", { ascending: false })
+  return (data ?? []).map(mapPet)
+}
+
+export async function getShelterApplications(shelterId: string) {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("applications")
+    .select("*, pets(*), profiles:applicant_id(name, email, city)")
+    .eq("shelter_id", shelterId)
+    .order("submitted_at", { ascending: false })
+  return data ?? []
+}
+
+export async function getShelterConversations(shelterId: string) {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("conversations")
+    .select("*, pets(*), profiles:adopter_id(name, email)")
+    .eq("shelter_id", shelterId)
+    .order("last_message_at", { ascending: false })
+  return data ?? []
+}
+
+export async function getConversationsForUser() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { conversations: [], userId: null }
+
+  // owned shelters
+  const { data: shelters } = await supabase.from("shelters").select("id").eq("owner_id", user.id)
+  const shelterIds = (shelters ?? []).map((s) => s.id)
+
+  let query = supabase.from("conversations").select("*, pets(*), shelters(*), adopter:adopter_id(name, avatar)")
+  if (shelterIds.length) {
+    query = query.or(`adopter_id.eq.${user.id},shelter_id.in.(${shelterIds.join(",")})`)
+  } else {
+    query = query.eq("adopter_id", user.id)
+  }
+  const { data } = await query.order("last_message_at", { ascending: false })
+  return { conversations: data ?? [], userId: user.id }
+}
+
+export async function getMessages(conversationId: string) {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true })
+  return data ?? []
+}
+
+export async function getConversation(conversationId: string) {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from("conversations")
+    .select("*, pets(*), shelters(*), adopter:adopter_id(name, avatar)")
+    .eq("id", conversationId)
+    .maybeSingle()
+  return data
+}
+
 export async function getStories(): Promise<Story[]> {
   const supabase = await createClient()
   const { data } = await supabase.from("stories").select("*").order("created_at", { ascending: false })
